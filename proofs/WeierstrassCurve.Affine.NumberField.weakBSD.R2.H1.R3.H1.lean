@@ -12,9 +12,10 @@ Changing finitely many terms of the summable Euler-product majorant preserves
 summability. The abscissa bound follows by testing every real exponent above 3/2.
 
 The odd-characteristic point-count proof and the Euler product estimates
-are adapted from @carterleffen's upstream PR #4069. The elementary local
-estimates are adapted from @yhay81 and @alex036, credited below. The
-following historical provenance note describes the source before adaptation.
+are adapted from @carterleffen's upstream PR #4069. The additional real-root
+case gives a coarse bound at places above 2 using point-count estimates
+already present in that source. The following provenance note describes
+the original file before adaptation.
 -/
 
 /-
@@ -3293,13 +3294,14 @@ end BSDResearch
 end
 /- ===== end BSD/IdealNorms.lean ===== -/
 
-/- ===== begin BSD/HasseEuler.lean (local library) ===== -/
 section
 
 /-
-# Hasse's estimate for all local Euler coefficients
+# Bounds for the reciprocal roots of the local Euler factors
 
-For good reduction the reciprocal roots have complex absolute value √q.
+For good reduction in odd characteristic the reciprocal roots have absolute value √q.
+In residue characteristic two, their absolute values are bounded by q, using the
+elementary point count and the quadratic formula.
 The two geometric series give a bound of (n + 1) q^(n/2) for coefficient n.
 At bad primes one or both reciprocal roots are zero.
 -/
@@ -3333,46 +3335,81 @@ private theorem linear_factorization (a b : ℤ) (α β : ℂ)
   rw [← hs, ← hp, map_add, map_mul]
   ring
 
-private theorem local_reciprocal_roots (hchar : ringChar (IsLocalRing.ResidueField R) ≠ 2) (W : WeierstrassCurve V) :
-    ∃ α β : ℂ, ‖α‖ ≤ Real.sqrt (Nat.card (IsLocalRing.ResidueField R)) ∧
-      ‖β‖ ≤ Real.sqrt (Nat.card (IsLocalRing.ResidueField R)) ∧
+private theorem local_reciprocal_roots (W : WeierstrassCurve V) (r : ℝ)
+    (hr : Real.sqrt (Nat.card (IsLocalRing.ResidueField R)) ≤ r)
+    (hcase : (Nat.card (IsLocalRing.ResidueField R) : ℝ) ≤ r ∨
+      ∀ C : WeierstrassCurve (IsLocalRing.ResidueField R), C.IsElliptic →
+        ((Nat.card (IsLocalRing.ResidueField R) : ℤ) + 1 - Nat.card C.toAffine.Point)^2 ≤
+          4 * (Nat.card (IsLocalRing.ResidueField R) : ℤ)) :
+    ∃ α β : ℂ, ‖α‖ ≤ r ∧
+      ‖β‖ ≤ r ∧
       PowerSeries.map (Int.castRingHom ℂ) (W.localPolynomial R : PowerSeries ℤ) =
         (1 - PowerSeries.C α * PowerSeries.X) * (1 - PowerSeries.C β * PowerSeries.X) := by
   let q := Nat.card (IsLocalRing.ResidueField R)
   have hq : (1 : ℝ) ≤ q := by exact_mod_cast Nat.card_pos (α := IsLocalRing.ResidueField R)
   have hsqrt : 1 ≤ Real.sqrt q := by simpa using Real.sqrt_le_sqrt hq
+  have hr₁ : 1 ≤ r := hsqrt.trans hr
+  have hr₀ : 0 ≤ r := zero_le_one.trans hr₁
   by_cases hg : (W.minimal R).HasGoodReduction R
   · let k := IsLocalRing.ResidueField R
     let _ := Fintype.ofFinite k
     let C := (W.minimal R).reduction R
     let _ : C.IsElliptic := (hasGoodReduction_iff_isElliptic_reduction R).mp hg
     let a : ℤ := (q : ℤ) + 1 - (Nat.card C.toAffine.Point : ℤ)
-    have h : a ^ 2 ≤ 4 * (q : ℤ) :=
-      MathlibExt.AlgebraicGeometry.EllipticCurve.HasseBoundWanted.hasse_bound_odd hchar C
-    have h' : (a : ℝ)^2 ≤ 4 * (q : ℝ) := by exact_mod_cast h
-    let α : ℂ := ⟨a/2, Real.sqrt (q - (a/2 : ℝ)^2)⟩
-    have hns : Complex.normSq α = q := by
-      simp only [Complex.normSq_apply, α, ← sq]
-      rw [Real.sq_sqrt (by nlinarith)]
-      ring
-    have hnorm : ‖α‖ = Real.sqrt q := by rw [Complex.norm_def, hns]
-    have hab : α * conj α = (q : ℂ) := by simp [Complex.mul_conj, hns]
-    have hsum : α + conj α = (a : ℂ) := by
-      rw [Complex.add_conj]
-      simp [α]
-      ring
-    refine ⟨α, conj α, hnorm.le, by rw [Complex.norm_conj]; exact hnorm.le, ?_⟩
-    have hp : W.localPolynomial R = 1 - Polynomial.C a * Polynomial.X +
-        Polynomial.C (q : ℤ) * Polynomial.X ^ 2 := if_pos hg
-    rw [hp]
-    exact linear_factorization a q α (conj α) hsum (by simpa only [Int.cast_natCast] using hab)
+    by_cases h : a ^ 2 ≤ 4 * (q : ℤ)
+    · have h' : (a : ℝ)^2 ≤ 4 * (q : ℝ) := by exact_mod_cast h
+      let α : ℂ := ⟨a/2, Real.sqrt (q - (a/2 : ℝ)^2)⟩
+      have hns : Complex.normSq α = q := by
+        simp only [Complex.normSq_apply, α, ← sq]
+        rw [Real.sq_sqrt (by nlinarith)]
+        ring
+      have hnorm : ‖α‖ = Real.sqrt q := by rw [Complex.norm_def, hns]
+      have hab : α * conj α = (q : ℂ) := by simp [Complex.mul_conj, hns]
+      have hsum : α + conj α = (a : ℂ) := by
+        rw [Complex.add_conj]
+        simp [α]
+        ring
+      refine ⟨α, conj α, hnorm.le.trans hr, by rw [Complex.norm_conj]; exact hnorm.le.trans hr, ?_⟩
+      have hp : W.localPolynomial R = 1 - Polynomial.C a * Polynomial.X +
+          Polynomial.C (q : ℤ) * Polynomial.X ^ 2 := if_pos hg
+      rw [hp]
+      exact linear_factorization a q α (conj α) hsum (by simpa only [Int.cast_natCast] using hab)
+    · have hqr : (q : ℝ) ≤ r := hcase.resolve_right (fun hh => h (hh C inferInstance))
+      have hpts := C.toAffine.natCard_point_le_two_mul_natCard_add_one
+      have hpos : 0 < Nat.card C.toAffine.Point := Nat.card_pos
+      have ha : |a| ≤ (q : ℤ) := by
+        change |(Nat.card (IsLocalRing.ResidueField R) : ℤ) + 1 - Nat.card C.toAffine.Point| ≤ (Nat.card (IsLocalRing.ResidueField R) : ℤ)
+        rw [abs_le]
+        omega
+      have haR : |(a : ℝ)| ≤ (q : ℝ) := by exact_mod_cast ha
+      let d := Real.sqrt ((a : ℝ)^2 - 4*q)
+      have hdis : 4 * (q : ℝ) ≤ (a : ℝ)^2 := by exact_mod_cast (le_of_not_ge h)
+      have hd : d^2 = (a : ℝ)^2 - 4*q := Real.sq_sqrt (by linarith)
+      have hd₀ : 0 ≤ d := Real.sqrt_nonneg _
+      have hdq : d ≤ q := by
+        have hab := sq_abs (a : ℝ)
+        nlinarith [mul_nonneg (sub_nonneg.mpr haR) (show 0 ≤ (q:ℝ) + |(a:ℝ)| by positivity)]
+      let x : ℝ := (a+d)/2
+      let y : ℝ := (a-d)/2
+      have ha' := abs_le.mp haR
+      have hx : |x| ≤ r := by dsimp [x]; rw [abs_le]; constructor <;> linarith
+      have hy : |y| ≤ r := by dsimp [y]; rw [abs_le]; constructor <;> linarith
+      refine ⟨(x : ℂ), (y : ℂ), by simpa using hx, by simpa using hy, ?_⟩
+      have hs : (x : ℂ) + y = (a : ℂ) := by
+        exact_mod_cast (show x + y = (a : ℝ) by dsimp [x,y]; ring)
+      have hp : (x : ℂ) * y = ((q : ℤ) : ℂ) := by
+        exact_mod_cast (show x * y = (q : ℝ) by dsimp [x,y]; nlinarith)
+      have he : W.localPolynomial R = 1 - Polynomial.C a * Polynomial.X +
+          Polynomial.C (q : ℤ) * Polynomial.X ^ 2 := if_pos hg
+      rw [he]
+      exact linear_factorization a q x y hs hp
   · by_cases hm : (W.minimal R).HasSplitMultiplicativeReduction R
-    · refine ⟨1, 0, by simpa using hsqrt, by rw [norm_zero]; exact Real.sqrt_nonneg _, ?_⟩
+    · refine ⟨1, 0, by simpa using hr₁, by rw [norm_zero]; exact hr₀, ?_⟩
       simp [localPolynomial, hg, hm]
     · by_cases hm' : (W.minimal R).HasMultiplicativeReduction R
-      · refine ⟨-1, 0, by simpa using hsqrt, by rw [norm_zero]; exact Real.sqrt_nonneg _, ?_⟩
+      · refine ⟨-1, 0, by simpa using hr₁, by rw [norm_zero]; exact hr₀, ?_⟩
         simp [localPolynomial, hg, hm, hm']
-      · exact ⟨0, 0, by rw [norm_zero]; exact Real.sqrt_nonneg _, by rw [norm_zero]; exact Real.sqrt_nonneg _, by simp [localPolynomial, hg, hm, hm']⟩
+      · exact ⟨0, 0, by rw [norm_zero]; exact hr₀, by rw [norm_zero]; exact hr₀, by simp [localPolynomial, hg, hm, hm']⟩
 
 private theorem coeff_product_bound (A B : PowerSeries ℂ) {r : ℝ} (hr : 0 ≤ r)
     (hA : ∀ n, ‖A.coeff n‖ ≤ r^n) (hB : ∀ n, ‖B.coeff n‖ ≤ r^n) (n : ℕ) :
@@ -3395,12 +3432,17 @@ private theorem coeff_linear_bound (a : ℂ) (n : ℕ) :
   · simp [PowerSeries.coeff_one, PowerSeries.coeff_succ_mul_X]
 
 set_option maxHeartbeats 800000 in
-theorem local_coefficient_hasse (hchar : ringChar (IsLocalRing.ResidueField R) ≠ 2) (W : WeierstrassCurve V) (n : ℕ) :
+theorem local_coefficient_bound (W : WeierstrassCurve V) (r : ℝ)
+    (hr : Real.sqrt (Nat.card (IsLocalRing.ResidueField R)) ≤ r)
+    (hcase : (Nat.card (IsLocalRing.ResidueField R) : ℝ) ≤ r ∨
+      ∀ C : WeierstrassCurve (IsLocalRing.ResidueField R), C.IsElliptic →
+        ((Nat.card (IsLocalRing.ResidueField R) : ℤ) + 1 - Nat.card C.toAffine.Point)^2 ≤
+          4 * (Nat.card (IsLocalRing.ResidueField R) : ℤ)) (n : ℕ) :
     |(((W.localPowerSeries R).coeff n : ℤ) : ℝ)| ≤
-      (n + 1 : ℝ) * Real.sqrt (Nat.card (IsLocalRing.ResidueField R)) ^ n := by
+      (n + 1 : ℝ) * r ^ n := by
   let F := (W.localPowerSeries R).map (Int.castRingHom ℂ)
   let p := PowerSeries.map (Int.castRingHom ℂ) (W.localPolynomial R : PowerSeries ℤ)
-  obtain ⟨α, β, hα, hβ, hp⟩ := local_reciprocal_roots (R := R) hchar W
+  obtain ⟨α, β, hα, hβ, hp⟩ := local_reciprocal_roots (R := R) W r hr hcase
   have hFp : F * p = 1 := by
     unfold F p
     rw [← map_mul]
@@ -3420,367 +3462,56 @@ theorem local_coefficient_hasse (hchar : ringChar (IsLocalRing.ResidueField R) �
       _ = F * ((geometricSeries α * geometricSeries β) * p) := by rw [hGp, mul_one]
       _ = (geometricSeries α * geometricSeries β) * (F * p) := by ring
       _ = _ := by rw [hFp, mul_one]
-  let r := Real.sqrt (Nat.card (IsLocalRing.ResidueField R))
   have hn : |(((W.localPowerSeries R).coeff n : ℤ) : ℝ)| = ‖F.coeff n‖ := by
     simp [F, Complex.norm_intCast]
   rw [hn, he]
-  apply coeff_product_bound _ _ (Real.sqrt_nonneg _)
+  apply coeff_product_bound _ _ ((Real.sqrt_nonneg _).trans hr)
   · intro m
     simpa [geometricSeries] using pow_le_pow_left₀ (norm_nonneg _) hα m
   · intro m
     simpa [geometricSeries] using pow_le_pow_left₀ (norm_nonneg _) hβ m
 
 end BSDResearch
-
 end
-/- ===== end BSD/HasseEuler.lean ===== -/
 
-/-
-The coarse coefficient bound at the finitely many places above 2 is adapted from
-@yhay81 and @alex036 (Apache 2.0), who proved the rational case using these
-recurrence and point-count lemmas. Source: HasseWeil.exists_hasAnalyticContinuation_rat.R1.H1,
-upstream PR #31794, adapted in WeierstrassCurve.Affine.Rat.weakBSD.R1.H3.R1.H1.
--/
-namespace BSDTrivialLocal
+namespace BSDResearch
 
-open Polynomial Finset BigOperators
+open WeierstrassCurve
 open scoped Classical
-
-private lemma coeff_invOfUnit_one (k : ℕ) :
-    |((PowerSeries.coeff k (PowerSeries.invOfUnit (1 : PowerSeries ℤ) 1) : ℤ) : ℝ)| ≤ 1 := by
-  have hmul : (1 : PowerSeries ℤ) * PowerSeries.invOfUnit (1 : PowerSeries ℤ) 1 = 1 :=
-    PowerSeries.mul_invOfUnit (1 : PowerSeries ℤ) 1 (by simp)
-  rw [one_mul] at hmul
-  rw [hmul]
-  cases k with
-  | zero => simp
-  | succ m => simp
-
-private lemma coeff_invOfUnit_one_sub_X (k : ℕ) :
-    PowerSeries.coeff k (PowerSeries.invOfUnit (1 - PowerSeries.X : PowerSeries ℤ) 1) = 1 := by
-  set g := PowerSeries.invOfUnit (1 - PowerSeries.X : PowerSeries ℤ) 1
-  have hmul : (1 - PowerSeries.X : PowerSeries ℤ) * g = 1 :=
-    PowerSeries.mul_invOfUnit _ 1 (by simp)
-  induction k with
-  | zero =>
-    rw [PowerSeries.coeff_zero_eq_constantCoeff]
-    exact PowerSeries.constantCoeff_invOfUnit _ 1
-  | succ m ih =>
-    have hc := congrArg (PowerSeries.coeff (m + 1)) hmul
-    rw [sub_mul, one_mul, map_sub, PowerSeries.coeff_succ_X_mul, PowerSeries.coeff_one] at hc
-    simp only [Nat.succ_ne_zero, ↓reduceIte] at hc
-    omega
-
-private lemma coeff_invOfUnit_one_add_X (k : ℕ) :
-    PowerSeries.coeff k (PowerSeries.invOfUnit (1 + PowerSeries.X : PowerSeries ℤ) 1) = (-1 : ℤ) ^ k := by
-  set g := PowerSeries.invOfUnit (1 + PowerSeries.X : PowerSeries ℤ) 1
-  have hmul : (1 + PowerSeries.X : PowerSeries ℤ) * g = 1 :=
-    PowerSeries.mul_invOfUnit _ 1 (by simp)
-  induction k with
-  | zero =>
-    rw [PowerSeries.coeff_zero_eq_constantCoeff]
-    exact PowerSeries.constantCoeff_invOfUnit _ 1
-  | succ m ih =>
-    have hc := congrArg (PowerSeries.coeff (m + 1)) hmul
-    rw [add_mul, one_mul, map_add, PowerSeries.coeff_succ_X_mul, PowerSeries.coeff_one] at hc
-    simp only [Nat.succ_ne_zero, ↓reduceIte] at hc
-    rw [ih] at hc
-    rw [pow_succ]
-    linarith
-
-private lemma coeff_invOfUnit_quad_rec (a q : ℤ) :
-    let φ : PowerSeries ℤ := ((1 - C a * X + C q * X ^ 2 : ℤ[X]) : PowerSeries ℤ)
-    let g := PowerSeries.invOfUnit φ 1
-    PowerSeries.coeff 0 g = 1 ∧
-    PowerSeries.coeff 1 g = a ∧
-    ∀ k : ℕ, PowerSeries.coeff (k + 2) g =
-      a * PowerSeries.coeff (k + 1) g - q * PowerSeries.coeff k g := by
-  intro φ g
-  have hφ : φ = 1 - PowerSeries.C a * PowerSeries.X + PowerSeries.C q * PowerSeries.X ^ 2 := by
-    dsimp only [φ]
-    rw [Polynomial.coe_add, Polynomial.coe_sub, Polynomial.coe_mul, Polynomial.coe_mul,
-      Polynomial.coe_pow, Polynomial.coe_C, Polynomial.coe_C]
-    simp
-  have hconst : PowerSeries.constantCoeff φ = 1 := by
-    rw [hφ]; simp
-  have hmul : φ * g = 1 := PowerSeries.mul_invOfUnit φ 1 hconst
-  have hg0 : PowerSeries.coeff 0 g = 1 := by
-    rw [PowerSeries.coeff_zero_eq_constantCoeff]
-    exact PowerSeries.constantCoeff_invOfUnit φ 1
-  have hX2 : ∀ n : ℕ, PowerSeries.coeff (n + 2) (PowerSeries.X ^ 2 * g) = PowerSeries.coeff n g := by
-    intro n
-    rw [pow_two, mul_assoc, PowerSeries.coeff_succ_X_mul, PowerSeries.coeff_succ_X_mul]
-  have hX2_1 : PowerSeries.coeff 1 (PowerSeries.X ^ 2 * g) = 0 := by
-    rw [pow_two, mul_assoc, PowerSeries.coeff_succ_X_mul, PowerSeries.coeff_zero_X_mul]
-  have hg1 : PowerSeries.coeff 1 g = a := by
-    have hc := congrArg (PowerSeries.coeff 1) hmul
-    rw [hφ, add_mul, sub_mul, one_mul, mul_assoc, mul_assoc, map_add, map_sub,
-      PowerSeries.coeff_C_mul, PowerSeries.coeff_C_mul, PowerSeries.coeff_succ_X_mul, hX2_1,
-      PowerSeries.coeff_one] at hc
-    simp only [Nat.one_ne_zero, ↓reduceIte, mul_zero, add_zero, hg0, mul_one] at hc
-    omega
-  refine ⟨hg0, hg1, fun k => ?_⟩
-  have hc := congrArg (PowerSeries.coeff (k + 2)) hmul
-  rw [hφ, add_mul, sub_mul, one_mul, mul_assoc, mul_assoc, map_add, map_sub,
-    PowerSeries.coeff_C_mul, PowerSeries.coeff_C_mul, PowerSeries.coeff_succ_X_mul, hX2 k,
-    PowerSeries.coeff_one] at hc
-  simp only [show k + 2 ≠ 0 by omega, ↓reduceIte] at hc
-  linarith
-
-private lemma quad_seq_eq_sum_roots {u : ℕ → ℤ} {a q : ℤ} {α β : ℂ}
-    (hu0 : u 0 = 1) (hu1 : u 1 = a) (hrec : ∀ k, u (k + 2) = a * u (k + 1) - q * u k)
-    (hsum : α + β = (a : ℂ)) (hprod : α * β = (q : ℂ)) :
-    ∀ k : ℕ, (u k : ℂ) = ∑ j ∈ Finset.range (k + 1), α ^ j * β ^ (k - j) := by
-  intro k
-  induction k using Nat.strong_induction_on with
-  | h n ih =>
-    match n with
-    | 0 => simp [hu0]
-    | 1 =>
-      rw [hu1, Finset.sum_range_succ, Finset.sum_range_one]
-      simp [← hsum, add_comm]
-    | m + 2 =>
-      have hm1 := ih (m + 1) (by omega)
-      have hm0 := ih m (by omega)
-      have hcast : (u (m + 2) : ℂ) = (a : ℂ) * (u (m + 1) : ℂ) - (q : ℂ) * (u m : ℂ) := by
-        exact_mod_cast hrec m
-      rw [hcast, hm1, hm0, ← hsum, ← hprod]
-      have h1 : α * ∑ j ∈ Finset.range (m + 2), α ^ j * β ^ (m + 1 - j) =
-          ∑ j ∈ Finset.range (m + 2), α ^ (j + 1) * β ^ (m + 1 - j) := by
-        rw [Finset.mul_sum]
-        refine Finset.sum_congr rfl fun j _ => ?_
-        rw [pow_succ]; ring
-      have h2 : β * ∑ j ∈ Finset.range (m + 2), α ^ j * β ^ (m + 1 - j) =
-          β ^ (m + 2) + α * β * ∑ j ∈ Finset.range (m + 1), α ^ j * β ^ (m - j) := by
-        rw [Finset.sum_range_succ', mul_add, Finset.mul_sum]
-        simp only [pow_zero, one_mul, Nat.sub_zero]
-        rw [add_comm]
-        congr 1
-        · rw [pow_succ]; ring
-        · rw [Finset.mul_sum]
-          refine Finset.sum_congr rfl fun j hj => ?_
-          have hjm : j ≤ m := Nat.lt_succ_iff.mp (Finset.mem_range.mp hj)
-          have hsub : m + 1 - (j + 1) = m - j := by omega
-          rw [hsub, pow_succ]; ring
-      have h3 : ∑ j ∈ Finset.range (m + 3), α ^ j * β ^ (m + 2 - j) =
-          β ^ (m + 2) + ∑ j ∈ Finset.range (m + 2), α ^ (j + 1) * β ^ (m + 1 - j) := by
-        rw [Finset.sum_range_succ']
-        simp only [pow_zero, one_mul, Nat.sub_zero]
-        rw [add_comm]
-        congr 1
-        refine Finset.sum_congr rfl fun j _ => ?_
-        have hsub : m + 2 - (j + 1) = m + 1 - j := by omega
-        rw [hsub]
-      rw [add_mul, h1, h2, h3]
-      ring
-
-private lemma quad_seq_bound_trivial {u : ℕ → ℤ} {a : ℤ} {p : ℕ}
-    (hp : 1 ≤ p) (ha : |a| ≤ (p : ℤ))
-    (hu0 : u 0 = 1) (hu1 : u 1 = a) (hrec : ∀ k, u (k + 2) = a * u (k + 1) - (p : ℤ) * u k)
-    (k : ℕ) :
-    |(u k : ℝ)| ≤ ((k + 1 : ℕ) : ℝ) * (p : ℝ) ^ k := by
-  have hpR : (1 : ℝ) ≤ (p : ℝ) := by exact_mod_cast hp
-  have haR : |(a : ℝ)| ≤ (p : ℝ) := by exact_mod_cast ha
-  have hex : ∃ α β : ℂ, α + β = (a : ℂ) ∧ α * β = ((p : ℤ) : ℂ) ∧
-      ‖α‖ ≤ (p : ℝ) ∧ ‖β‖ ≤ (p : ℝ) := by
-    by_cases hdisc : (a : ℝ) ^ 2 ≤ 4 * (p : ℝ)
-    · let d : ℝ := Real.sqrt (4 * (p : ℝ) - (a : ℝ) ^ 2)
-      have hd_sq : d ^ 2 = 4 * (p : ℝ) - (a : ℝ) ^ 2 := Real.sq_sqrt (by linarith)
-      let α : ℂ := ((a : ℝ) / 2 : ℝ) + Complex.I * ((d / 2 : ℝ) : ℂ)
-      let β : ℂ := ((a : ℝ) / 2 : ℝ) - Complex.I * ((d / 2 : ℝ) : ℂ)
-      have hα_re : α.re = (a : ℝ) / 2 := by simp [α]
-      have hα_im : α.im = d / 2 := by simp [α]
-      have hβ_re : β.re = (a : ℝ) / 2 := by simp [β]
-      have hβ_im : β.im = -(d / 2) := by simp [β]
-      have hnorm_sq : ‖α‖ ^ 2 = (p : ℝ) := by
-        rw [Complex.sq_norm, Complex.normSq_apply, hα_re, hα_im]
-        nlinarith [hd_sq]
-      have hnorm_sqβ : ‖β‖ ^ 2 = (p : ℝ) := by
-        rw [Complex.sq_norm, Complex.normSq_apply, hβ_re, hβ_im]
-        nlinarith [hd_sq]
-      have hα_le : ‖α‖ ≤ (p : ℝ) := by
-        nlinarith [norm_nonneg α, hnorm_sq, hpR]
-      have hβ_le : ‖β‖ ≤ (p : ℝ) := by
-        nlinarith [norm_nonneg β, hnorm_sqβ, hpR]
-      refine ⟨α, β, ?_, ?_, hα_le, hβ_le⟩
-      · apply Complex.ext <;> simp [hα_re, hβ_re, hα_im, hβ_im]
-      · apply Complex.ext
-        · simp only [Complex.mul_re, hα_re, hβ_re, hα_im, hβ_im, Int.cast_natCast,
-            Complex.natCast_re]
-          nlinarith [hd_sq]
-        · simp only [Complex.mul_im, hα_re, hβ_re, hα_im, hβ_im, Complex.intCast_im]
-          ring
-    · push Not at hdisc
-      let d : ℝ := Real.sqrt ((a : ℝ) ^ 2 - 4 * (p : ℝ))
-      have hd_nn : 0 ≤ d := Real.sqrt_nonneg _
-      have hd_sq : d ^ 2 = (a : ℝ) ^ 2 - 4 * (p : ℝ) := Real.sq_sqrt (by linarith)
-      have hd_le : d ≤ |(a : ℝ)| := by
-        have hsq : d ^ 2 ≤ |(a : ℝ)| ^ 2 := by
-          rw [sq_abs, hd_sq]; linarith
-        nlinarith [abs_nonneg (a : ℝ)]
-      let αR : ℝ := ((a : ℝ) + d) / 2
-      let βR : ℝ := ((a : ℝ) - d) / 2
-      have hαR : |αR| ≤ (p : ℝ) := by
-        have h1 : |αR| ≤ (|(a : ℝ)| + |d|) / 2 := by
-          dsimp [αR]
-          rw [abs_div, abs_of_pos (by norm_num : (0 : ℝ) < 2)]
-          exact div_le_div_of_nonneg_right (abs_add_le _ _) (by norm_num)
-        rw [abs_of_nonneg hd_nn] at h1
-        linarith
-      have hβR : |βR| ≤ (p : ℝ) := by
-        have h1 : |βR| ≤ (|(a : ℝ)| + |d|) / 2 := by
-          dsimp [βR]
-          rw [abs_div, abs_of_pos (by norm_num : (0 : ℝ) < 2)]
-          exact div_le_div_of_nonneg_right (abs_sub _ _) (by norm_num)
-        rw [abs_of_nonneg hd_nn] at h1
-        linarith
-      refine ⟨(αR : ℂ), (βR : ℂ), ?_, ?_, ?_, ?_⟩
-      · apply Complex.ext
-        · simp [αR, βR]; ring
-        · simp
-      · apply Complex.ext
-        · simp only [Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, Int.cast_natCast,
-            Complex.natCast_re, mul_zero, sub_zero]
-          dsimp [αR, βR]; nlinarith [hd_sq]
-        · simp
-      · simpa [Complex.norm_real] using hαR
-      · simpa [Complex.norm_real] using hβR
-  obtain ⟨α, β, hsum, hprod, hα, hβ⟩ := hex
-  have hformula := quad_seq_eq_sum_roots hu0 hu1 hrec hsum hprod k
-  have hnorm_eq : |(u k : ℝ)| = ‖(u k : ℂ)‖ := by
-    rw [Complex.norm_intCast]
-  rw [hnorm_eq, hformula]
-  calc
-    ‖∑ j ∈ Finset.range (k + 1), α ^ j * β ^ (k - j)‖
-        ≤ ∑ j ∈ Finset.range (k + 1), ‖α ^ j * β ^ (k - j)‖ := norm_sum_le _ _
-    _ ≤ ∑ _j ∈ Finset.range (k + 1), (p : ℝ) ^ k := by
-          refine Finset.sum_le_sum fun j hj => ?_
-          have hjk : j ≤ k := Nat.lt_succ_iff.mp (Finset.mem_range.mp hj)
-          rw [norm_mul, norm_pow, norm_pow]
-          calc
-            ‖α‖ ^ j * ‖β‖ ^ (k - j)
-                ≤ (p : ℝ) ^ j * (p : ℝ) ^ (k - j) :=
-                  mul_le_mul (pow_le_pow_left₀ (norm_nonneg _) hα j)
-                    (pow_le_pow_left₀ (norm_nonneg _) hβ (k - j))
-                    (pow_nonneg (norm_nonneg _) _) (pow_nonneg (by linarith) _)
-            _ = (p : ℝ) ^ (j + (k - j)) := (pow_add _ _ _).symm
-            _ = (p : ℝ) ^ k := by rw [Nat.add_sub_cancel' hjk]
-    _ = ((k + 1 : ℕ) : ℝ) * (p : ℝ) ^ k := by simp
-
-private lemma card_equation_fiber_le_two {κ : Type*} [Field κ] [Fintype κ] [DecidableEq κ]
-    (W : WeierstrassCurve κ) (x : κ) :
-    (Finset.univ.filter (fun y : κ => W.toAffine.Equation x y)).card ≤ 2 := by
-  let S : Finset κ := Finset.univ.filter (fun y : κ => W.toAffine.Equation x y)
-  by_cases hne : S.Nonempty
-  · obtain ⟨y₀, hy₀⟩ := hne
-    have heq₀ : y₀ ^ 2 + W.a₁ * x * y₀ + W.a₃ * y₀ =
-        x ^ 3 + W.a₂ * x ^ 2 + W.a₄ * x + W.a₆ :=
-      (W.toAffine.equation_iff x y₀).mp (Finset.mem_filter.mp hy₀).2
-    have hsub : S ⊆ {y₀, -y₀ - W.a₁ * x - W.a₃} := by
-      intro y hy
-      have heq : y ^ 2 + W.a₁ * x * y + W.a₃ * y =
-          x ^ 3 + W.a₂ * x ^ 2 + W.a₄ * x + W.a₆ :=
-        (W.toAffine.equation_iff x y).mp (Finset.mem_filter.mp hy).2
-      have hprod : (y - y₀) * (y + y₀ + W.a₁ * x + W.a₃) = 0 := by
-        linear_combination heq - heq₀
-      rcases mul_eq_zero.mp hprod with h1 | h2
-      · exact Finset.mem_insert.mpr (Or.inl (sub_eq_zero.mp h1))
-      · exact Finset.mem_insert.mpr (Or.inr (Finset.mem_singleton.mpr (by linear_combination h2)))
-    calc S.card ≤ ({y₀, -y₀ - W.a₁ * x - W.a₃} : Finset κ).card := Finset.card_le_card hsub
-      _ ≤ 2 := Finset.card_le_two
-  · change S.card ≤ 2
-    rw [Finset.not_nonempty_iff_eq_empty.mp hne]; simp
-
-private lemma card_point_eq_one_add {κ : Type*} [Field κ] [Fintype κ] [DecidableEq κ]
-    (W : WeierstrassCurve κ) :
-    Nat.card W.toAffine.Point =
-      1 + (Finset.univ.filter (fun xy : κ × κ => W.toAffine.Nonsingular xy.1 xy.2)).card := by
-  classical
-  have heq : Nat.card W.toAffine.Point =
-      Nat.card (Option {xy : κ × κ // W.toAffine.Nonsingular xy.1 xy.2}) :=
-    Nat.card_congr W.toAffine.nonsingularPointEquiv
-  rw [heq, Nat.card_eq_fintype_card, Fintype.card_option, Fintype.card_subtype]
-  omega
-
-private lemma trivial_trace_bound {κ : Type*} [Field κ] [Fintype κ] [DecidableEq κ]
-    (W : WeierstrassCurve κ) :
-    |(Fintype.card κ : ℤ) + 1 - (Nat.card W.toAffine.Point : ℤ)| ≤ (Fintype.card κ : ℤ) := by
-  classical
-  rw [card_point_eq_one_add W]
-  have hsub : (Finset.univ.filter (fun xy : κ × κ => W.toAffine.Nonsingular xy.1 xy.2)) ⊆
-      (Finset.univ.filter (fun xy : κ × κ => W.toAffine.Equation xy.1 xy.2)) := by
-    intro xy hxy
-    exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, (Finset.mem_filter.mp hxy).2.1⟩
-  have hle_eq : (Finset.univ.filter (fun xy : κ × κ => W.toAffine.Equation xy.1 xy.2)).card ≤
-      2 * Fintype.card κ := by
-    have hcard_eq : (Finset.univ.filter (fun xy : κ × κ => W.toAffine.Equation xy.1 xy.2)).card =
-        ∑ x : κ, (Finset.univ.filter (fun y : κ => W.toAffine.Equation x y)).card := by
-      rw [← Finset.card_sigma]
-      refine Finset.card_bij (fun xy _ => ⟨xy.1, xy.2⟩) ?_ ?_ ?_
-      · intro xy hxy
-        exact Finset.mem_sigma.mpr ⟨Finset.mem_univ _,
-          Finset.mem_filter.mpr ⟨Finset.mem_univ _, (Finset.mem_filter.mp hxy).2⟩⟩
-      · intro a _ b _ h
-        cases a; cases b; simp only [Sigma.mk.injEq, heq_eq_eq] at h
-        exact Prod.ext h.1 h.2
-      · intro s hs
-        refine ⟨(s.1, s.2), ?_, rfl⟩
-        exact Finset.mem_filter.mpr ⟨Finset.mem_univ _,
-          (Finset.mem_filter.mp (Finset.mem_sigma.mp hs).2).2⟩
-    rw [hcard_eq]
-    calc ∑ x : κ, (Finset.univ.filter (fun y : κ => W.toAffine.Equation x y)).card
-        ≤ ∑ _x : κ, 2 := Finset.sum_le_sum fun x _ => card_equation_fiber_le_two W x
-      _ = 2 * Fintype.card κ := by simp [mul_comm]
-  have hns_le : (Finset.univ.filter (fun xy : κ × κ => W.toAffine.Nonsingular xy.1 xy.2)).card ≤
-      2 * Fintype.card κ := (Finset.card_le_card hsub).trans hle_eq
-  rw [abs_le]
-  omega
-
 
 variable {R V : Type*} [CommRing R] [IsDomain R] [IsDiscreteValuationRing R]
   [Field V] [Algebra R V] [IsFractionRing R V] [Finite (IsLocalRing.ResidueField R)]
 
-/-- A coarse bound at any finite place, including residue characteristic two. -/
+theorem local_coefficient_hasse (hchar : ringChar (IsLocalRing.ResidueField R) ≠ 2)
+    (W : WeierstrassCurve V) (n : ℕ) :
+    |(((W.localPowerSeries R).coeff n : ℤ) : ℝ)| ≤
+      (n + 1 : ℝ) * Real.sqrt (Nat.card (IsLocalRing.ResidueField R)) ^ n := by
+  apply local_coefficient_bound W _ le_rfl (Or.inr ?_) n
+  intro C hC
+  letI := Fintype.ofFinite (IsLocalRing.ResidueField R)
+  letI := hC
+  exact MathlibExt.AlgebraicGeometry.EllipticCurve.HasseBoundWanted.hasse_bound_odd hchar C
+
+end BSDResearch
+
+namespace BSDTrivialLocal
+
+open WeierstrassCurve
+
+variable {R V : Type*} [CommRing R] [IsDomain R] [IsDiscreteValuationRing R]
+  [Field V] [Algebra R V] [IsFractionRing R V] [Finite (IsLocalRing.ResidueField R)]
+
 theorem coefficient_bound (W : WeierstrassCurve V) (n : ℕ) :
     |(((W.localPowerSeries R).coeff n : ℤ) : ℝ)| ≤
-      (n + 1 : ℝ) * (Nat.card (IsLocalRing.ResidueField R) : ℝ) ^ n := by
-  classical
-  let κ := IsLocalRing.ResidueField R
-  let _ : Fintype κ := Fintype.ofFinite κ
-  let p := Nat.card κ
-  have hp1 : 1 ≤ p := Nat.card_pos
-  have hpR1 : (1 : ℝ) ≤ p := by exact_mod_cast hp1
-  have hcard_fin : Fintype.card κ = p := Nat.card_eq_fintype_card.symm
-  have htriv_one : (1 : ℝ) ≤ (n + 1 : ℝ) * (p : ℝ) ^ n := by
-    have hn : (1 : ℝ) ≤ (n : ℝ) + 1 := by linarith [Nat.cast_nonneg (α := ℝ) n]
-    have hpow : (1 : ℝ) ≤ (p : ℝ) ^ n := one_le_pow₀ hpR1
-    nlinarith
-  unfold WeierstrassCurve.localPowerSeries WeierstrassCurve.localPolynomial
-  split_ifs with hgood hsplit hmult
-  · let W' := W.minimal R
-    let a : ℤ := (p : ℤ) + 1 - (Nat.card (W'.reduction R).toAffine.Point : ℤ)
-    have ha : |a| ≤ (p : ℤ) := by
-      have ht := trivial_trace_bound (W'.reduction R)
-      rw [hcard_fin] at ht
-      exact ht
-    have hrec := coeff_invOfUnit_quad_rec a (p : ℤ)
-    let u : ℕ → ℤ := fun m => PowerSeries.coeff m (PowerSeries.invOfUnit
-      (((1 - C a * X + C (p : ℤ) * X ^ 2 : ℤ[X]) : PowerSeries ℤ)) 1)
-    have hc := quad_seq_bound_trivial (u := u) hp1 ha hrec.1 hrec.2.1 hrec.2.2 n
-    simpa only [Nat.cast_add, Nat.cast_one] using hc
-  · have hcast : ((1 - X : ℤ[X]) : PowerSeries ℤ) = 1 - PowerSeries.X := by simp
-    rw [hcast, coeff_invOfUnit_one_sub_X]
-    push_cast
-    simpa [p, κ] using htriv_one
-  · have hcast : ((1 + X : ℤ[X]) : PowerSeries ℤ) = 1 + PowerSeries.X := by simp
-    rw [hcast, coeff_invOfUnit_one_add_X]
-    push_cast
-    simpa [p, κ] using htriv_one
-  · have hcast : ((1 : ℤ[X]) : PowerSeries ℤ) = 1 := by simp
-    rw [hcast]
-    exact (coeff_invOfUnit_one n).trans htriv_one
+      (n + 1 : ℝ) * (Nat.card (IsLocalRing.ResidueField R) : ℝ)^n := by
+  have hq : (1 : ℝ) ≤ Nat.card (IsLocalRing.ResidueField R) := by
+    exact_mod_cast (Nat.card_pos (α := IsLocalRing.ResidueField R))
+  exact BSDResearch.local_coefficient_bound W _ (Real.sqrt_le_self_iff.mpr (Or.inr hq)) (Or.inl le_rfl) n
 
 end BSDTrivialLocal
+
+
+
 section
 
 /- # Absolute convergence of the global elliptic L-series on Re(s) > 3/2 -/
